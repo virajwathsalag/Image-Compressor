@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Frontend Connection Test</title>
+</head>
+<body>
+    <h1>Frontend Connection Test</h1>
+    <button id="testBtn">Test Backend Connection</button>
+    <div id="result"></div>
+
+    <script>
+        // Test the API connection directly
+        async function testConnection() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = 'Testing connection...';
+            
+            try {
+                const response = await fetch('http://127.0.0.1:5000/test-connection');
+                const data = await response.json();
+                
+                resultDiv.innerHTML = `
+                    <h3>Connection Test Results:</h3>
+                    <p><strong>Status:</strong> ${data.status}</p>
+                    <p><strong>Message:</strong> ${data.message}</p>
+                    <p><strong>Huffman Available:</strong> ${data.huffman_available}</p>
+                    <p><strong>Compression Methods:</strong> ${JSON.stringify(data.compression_methods)}</p>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+            }
+        }
+
+        document.getElementById('testBtn').addEventListener('click', testConnection);
+    </script>
+</body>
+</html>

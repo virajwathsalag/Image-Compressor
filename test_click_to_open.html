@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Click-to-Open Modal</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { color: green; }
+        .error { color: red; }
+        button { padding: 10px 15px; margin: 5px; }
+        input[type="file"] { margin: 10px 0; }
+        .preview { margin: 10px 0; }
+        .preview img { max-width: 200px; border: 1px solid #ccc; margin: 5px; cursor: pointer; }
+        .comparison { display: flex; gap: 20px; margin: 10px 0; }
+        .image-info { text-align: center; margin: 5px 0; }
+        .dimensions { font-weight: bold; color: #007bff; }
+        
+        /* Modal styles */
+        .modal {
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            max-width: 90vw;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            animation: slideIn 0.3s ease;
+        }
+        
+        .modal-header {
+            padding: 20px 20px 10px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-header h3 {
+            margin: 0;
+            color: #333;
+            font-size: 18px;
+        }
+        
+        .modal-close {
+            font-size: 28px;
+            font-weight: bold;
+            color: #aaa;
+            cursor: pointer;
+            line-height: 1;
+            transition: color 0.3s ease;
+        }
+        
+        .modal-close:hover {
+            color: #333;
+        }
+        
+        .modal-body {
+            padding: 20px;
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        
+        .modal-body img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .modal-footer {
+            padding: 15px 20px 20px 20px;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        
+        .modal-footer button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+        
+        .download-btn {
+            background: #007bff;
+            color: white;
+        }
+        
+        .download-btn:hover {
+            background: #0056b3;
+            transform: translateY(-1px);
+        }
+        
+        .close-btn {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .close-btn:hover {
+            background: #5a6268;
+            transform: translateY(-1px);
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: scale(0.9) translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Test Click-to-Open Modal Functionality</h1>
+    
+    <div class="test-section">
+        <h3>Test 1: Modal Functionality</h3>
+        <button id="testModalBtn">Test Modal</button>
+        <div id="modalTestResult"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>Test 2: Image Compression with Click-to-Open</h3>
+        <input type="file" id="testFileInput" multiple accept="image/*">
+        <br><br>
+        <button id="testCompressionBtn">Test Compression & Click-to-Open</button>
+        <div id="compressionTestResult"></div>
+    </div>
+    
+    <!-- Image Modal -->
+    <div id="imageModal" class="modal hidden">
+        <div class="modal-content">
+            <span class="modal-close">&times;</span>
+            <div class="modal-header">
+                <h3 id="modalTitle">Image Preview</h3>
+            </div>
+            <div class="modal-body">
+                <img id="modalImage" src="" alt="Full size image">
+            </div>
+            <div class="modal-footer">
+                <button id="downloadImageBtn" class="download-btn">⬇️ Download Image</button>
+                <button id="closeModalBtn" class="close-btn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:5000';
+        
+        // Test elements
+        const testModalBtn = document.getElementById('testModalBtn');
+        const modalTestResult = document.getElementById('modalTestResult');
+        
+        const testFileInput = document.getElementById('testFileInput');
+        const testCompressionBtn = document.getElementById('testCompressionBtn');
+        const compressionTestResult = document.getElementById('compressionTestResult');
+        
+        // Modal elements
+        const imageModal = document.getElementById('imageModal');
+        const modalImage = document.getElementById('modalImage');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalClose = document.querySelector('.modal-close');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const downloadImageBtn = document.getElementById('downloadImageBtn');
+        
+        let currentImageData = null;
+        
+        // Modal functionality
+        function openImageModal(imageSrc, title, imageData = null) {
+            modalImage.src = imageSrc;
+            modalTitle.textContent = title;
+            currentImageData = imageData;
+            imageModal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+        
+        function closeImageModal() {
+            imageModal.classList.add('hidden');
+            document.body.style.overflow = 'auto';
+            modalImage.src = '';
+            modalTitle.textContent = '';
+            currentImageData = null;
+        }
+        
+        function downloadCurrentImage() {
+            if (!currentImageData) {
+                const link = document.createElement('a');
+                link.href = modalImage.src;
+                link.download = modalTitle.textContent || 'compressed_image.jpg';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                return;
+            }
+            
+            try {
+                const byteCharacters = atob(currentImageData);
+                const byteNumbers = new Array(byteCharacters.length);
+                for (let i = 0; i < byteCharacters.length; i++) {
+                    byteNumbers[i] = byteCharacters.charCodeAt(i);
+                }
+                const byteArray = new Uint8Array(byteNumbers);
+                const blob = new Blob([byteArray], { type: 'image/jpeg' });
+                
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = modalTitle.textContent || 'compressed_image.jpg';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            } catch (error) {
+                console.error('Error downloading image:', error);
+                alert('Error downloading image. Please try again.');
+            }
+        }
+        
+        // Test 1: Modal functionality
+        testModalBtn.addEventListener('click', () => {
+            // Create a test image
+            const canvas = document.createElement('canvas');
+            canvas.width = 400;
+            canvas.height = 300;
+            const ctx = canvas.getContext('2d');
+            
+            // Draw a test pattern
+            ctx.fillStyle = '#007bff';
+            ctx.fillRect(0, 0, 400, 300);
+            ctx.fillStyle = 'white';
+            ctx.font = '24px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('Test Image', 200, 150);
+            ctx.fillText('Click to open modal', 200, 180);
+            
+            const testImageSrc = canvas.toDataURL('image/png');
+            
+            openImageModal(testImageSrc, 'Test Image', null);
+            modalTestResult.innerHTML = '<p class="success">✓ Modal opened successfully! Click the X or Close button to close it.</p>';
+        });
+        
+        // Test 2: Compression with click-to-open
+        testCompressionBtn.addEventListener('click', async () => {
+            if (!testFileInput.files.length) {
+                compressionTestResult.innerHTML = '<p class="error">✗ No files selected</p>';
+                return;
+            }
+            
+            try {
+                const formData = new FormData();
+                Array.from(testFileInput.files).forEach(file => {
+                    formData.append("images", file);
+                });
+                
+                const response = await fetch(`${API_BASE_URL}/compress-huffman`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    let html = '<p class="success">✓ Compression successful! Click on images below to open them in full size:</p>';
+                    
+                    result.processed_files.forEach((file, index) => {
+                        const originalFile = Array.from(testFileInput.files)[index];
+                        html += `
+                            <div style="margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
+                                <h5>${file.filename}</h5>
+                                <div class="comparison">
+                                    <div class="image-info">
+                                        <h6>Original (Click to view)</h6>
+                                        <img src="${URL.createObjectURL(originalFile)}" alt="Original" 
+                                             onclick="openImageModal('${URL.createObjectURL(originalFile)}', 'Original: ${file.filename}', null)"
+                                             style="cursor: pointer; max-width: 150px;">
+                                        <div class="dimensions">${file.original_dimensions[0]}×${file.original_dimensions[1]}</div>
+                                        <div>${formatFileSize(file.original_size)}</div>
+                                    </div>
+                                    <div class="image-info">
+                                        <h6>Compressed (Click to view)</h6>
+                                        <img src="data:image/jpeg;base64,${file.compressed_data}" alt="Compressed" 
+                                             onclick="openImageModal('data:image/jpeg;base64,${file.compressed_data}', 'Compressed: ${file.filename}', '${file.compressed_data}')"
+                                             style="cursor: pointer; max-width: 150px;">
+                                        <div class="dimensions">${file.final_dimensions[0]}×${file.final_dimensions[1]}</div>
+                                        <div>${formatFileSize(file.compressed_size)}</div>
+                                    </div>
+                                </div>
+                                <p><strong>Compression:</strong> ${file.compression_ratio}%</p>
+                            </div>
+                        `;
+                    });
+                    
+                    compressionTestResult.innerHTML = html;
+                } else {
+                    compressionTestResult.innerHTML = `<p class="error">✗ Compression failed: ${response.status}</p>`;
+                }
+            } catch (error) {
+                compressionTestResult.innerHTML = `<p class="error">✗ Error: ${error.message}</p>`;
+            }
+        });
+        
+        // Modal event listeners
+        modalClose.addEventListener('click', closeImageModal);
+        closeModalBtn.addEventListener('click', closeImageModal);
+        downloadImageBtn.addEventListener('click', downloadCurrentImage);
+        
+        // Close modal when clicking outside
+        imageModal.addEventListener('click', (e) => {
+            if (e.target === imageModal) {
+                closeImageModal();
+            }
+        });
+        
+        // Close modal with Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !imageModal.classList.contains('hidden')) {
+                closeImageModal();
+            }
+        });
+        
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+            return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+        }
+        
+        console.log('Click-to-open modal test page loaded successfully');
+    </script>
+</body>
+</html>

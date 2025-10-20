@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test New Features</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { color: green; }
+        .error { color: red; }
+        button { padding: 10px 15px; margin: 5px; }
+        input[type="file"] { margin: 10px 0; }
+        .preview { margin: 10px 0; }
+        .preview img { max-width: 200px; border: 1px solid #ccc; margin: 5px; }
+        .image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; }
+        .image-item { border: 1px solid #ddd; padding: 10px; border-radius: 5px; }
+        .image-item img { width: 100%; height: 150px; object-fit: cover; }
+        .preview-tabs { display: flex; margin-bottom: 15px; }
+        .preview-tab { padding: 10px 20px; background: #f0f0f0; border: none; cursor: pointer; }
+        .preview-tab.active { background: #007bff; color: white; }
+    </style>
+</head>
+<body>
+    <h1>Test New Features</h1>
+    
+    <div class="test-section">
+        <h3>Test 1: Multi-Image Preview & Compressed Results</h3>
+        <input type="file" id="multiFileInput" multiple accept="image/*">
+        <button id="testMultiPreviewBtn">Test Multi-Image Preview</button>
+        <button id="testCompressionBtn">Test Compression (All Images)</button>
+        <div id="multiPreviewResult" class="preview">
+            <div class="preview-tabs">
+                <button id="selectedTab" class="preview-tab active">Selected Images</button>
+                <button id="compressedTab" class="preview-tab">Compressed Results</button>
+            </div>
+            <div id="selectedImages" class="image-grid"></div>
+            <div id="compressedImages" class="compressed-grid hidden"></div>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h3>Test 2: Folder Selection</h3>
+        <input type="text" id="folderInput" placeholder="Selected folder..." readonly>
+        <button id="testFolderBtn">Test Folder Selection</button>
+        <div id="folderResult"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>Test 3: Aspect Ratio Cropping</h3>
+        <label>Aspect Ratio: 
+            <select id="aspectTest">
+                <option value="original">Original</option>
+                <option value="4:3">4:3</option>
+                <option value="16:9">16:9</option>
+                <option value="1:1">1:1 (Square)</option>
+            </select>
+        </label>
+        <br><br>
+        <input type="file" id="aspectFileInput" accept="image/*">
+        <button id="testAspectBtn">Test Aspect Ratio Cropping</button>
+        <div id="aspectResult"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>Test 4: Size Slider</h3>
+        <label>Max Size (MB): 
+            <input type="range" id="sizeSlider" min="0.1" max="10" step="0.1" value="5">
+            <span id="sizeValue">5 MB</span>
+        </label>
+        <br><br>
+        <button id="testSizeBtn">Test Size Slider</button>
+        <div id="sizeResult"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:5000';
+        
+        // Test elements
+        const multiFileInput = document.getElementById('multiFileInput');
+        const testMultiPreviewBtn = document.getElementById('testMultiPreviewBtn');
+        const testCompressionBtn = document.getElementById('testCompressionBtn');
+        const multiPreviewResult = document.getElementById('multiPreviewResult');
+        const selectedTab = document.getElementById('selectedTab');
+        const compressedTab = document.getElementById('compressedTab');
+        const selectedImages = document.getElementById('selectedImages');
+        const compressedImages = document.getElementById('compressedImages');
+        
+        const folderInput = document.getElementById('folderInput');
+        const testFolderBtn = document.getElementById('testFolderBtn');
+        const folderResult = document.getElementById('folderResult');
+        
+        const aspectTest = document.getElementById('aspectTest');
+        const aspectFileInput = document.getElementById('aspectFileInput');
+        const testAspectBtn = document.getElementById('testAspectBtn');
+        const aspectResult = document.getElementById('aspectResult');
+        
+        const sizeSlider = document.getElementById('sizeSlider');
+        const sizeValue = document.getElementById('sizeValue');
+        const testSizeBtn = document.getElementById('testSizeBtn');
+        const sizeResult = document.getElementById('sizeResult');
+        
+        // Test 1: Multi-image preview
+        testMultiPreviewBtn.addEventListener('click', () => {
+            if (multiFileInput.files.length > 0) {
+                selectedImages.innerHTML = '';
+                
+                Array.from(multiFileInput.files).forEach((file, index) => {
+                    if (file.type.startsWith('image/')) {
+                        const imageItem = document.createElement('div');
+                        imageItem.className = 'image-item';
+                        
+                        const img = document.createElement('img');
+                        img.src = URL.createObjectURL(file);
+                        img.alt = file.name;
+                        
+                        const info = document.createElement('div');
+                        info.innerHTML = `<strong>${file.name}</strong><br>${formatFileSize(file.size)}`;
+                        
+                        imageItem.appendChild(img);
+                        imageItem.appendChild(info);
+                        selectedImages.appendChild(imageItem);
+                    }
+                });
+                
+                multiPreviewResult.innerHTML += '<p class="success">✓ Multi-image preview working!</p>';
+            } else {
+                multiPreviewResult.innerHTML += '<p class="error">✗ No files selected</p>';
+            }
+        });
+        
+        // Test compression of all images
+        testCompressionBtn.addEventListener('click', async () => {
+            if (!multiFileInput.files.length) {
+                multiPreviewResult.innerHTML += '<p class="error">✗ No files selected for compression</p>';
+                return;
+            }
+            
+            try {
+                const formData = new FormData();
+                Array.from(multiFileInput.files).forEach(file => {
+                    formData.append("images", file);
+                });
+                
+                const response = await fetch(`${API_BASE_URL}/compress-huffman`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    
+                    // Clear compressed images
+                    compressedImages.innerHTML = '';
+                    
+                    // Display all compressed images
+                    result.processed_files.forEach((file, index) => {
+                        if (file.error) {
+                            const errorItem = document.createElement('div');
+                            errorItem.className = 'compressed-item';
+                            errorItem.innerHTML = `
+                                <div class="compression-info">
+                                    <div class="filename">${file.filename}</div>
+                                    <div style="color: #e74c3c; margin-top: 10px;">Error: ${file.error}</div>
+                                </div>
+                            `;
+                            compressedImages.appendChild(errorItem);
+                        } else if (file.compressed_data) {
+                            const originalFile = Array.from(multiFileInput.files).find(f => f.name === file.filename);
+                            
+                            const compressedItem = document.createElement('div');
+                            compressedItem.className = 'compressed-item';
+                            
+                            const comparisonImages = document.createElement('div');
+                            comparisonImages.className = 'comparison-images';
+                            
+                            // Original image
+                            const originalPair = document.createElement('div');
+                            originalPair.className = 'image-pair';
+                            
+                            const originalImg = document.createElement('img');
+                            if (originalFile) {
+                                originalImg.src = URL.createObjectURL(originalFile);
+                            }
+                            originalImg.alt = 'Original';
+                            
+                            const originalLabel = document.createElement('p');
+                            originalLabel.textContent = 'Original';
+                            
+                            originalPair.appendChild(originalImg);
+                            originalPair.appendChild(originalLabel);
+                            
+                            // Compressed image
+                            const compressedPair = document.createElement('div');
+                            compressedPair.className = 'image-pair';
+                            
+                            const compressedImg = document.createElement('img');
+                            compressedImg.src = "data:image/jpeg;base64," + file.compressed_data;
+                            compressedImg.alt = 'Compressed';
+                            
+                            const compressedLabel = document.createElement('p');
+                            compressedLabel.textContent = 'Compressed';
+                            
+                            compressedPair.appendChild(compressedImg);
+                            compressedPair.appendChild(compressedLabel);
+                            
+                            comparisonImages.appendChild(originalPair);
+                            comparisonImages.appendChild(compressedPair);
+                            
+                            // Compression info
+                            const compressionInfo = document.createElement('div');
+                            compressionInfo.className = 'compression-info';
+                            
+                            const filename = document.createElement('div');
+                            filename.className = 'filename';
+                            filename.textContent = file.filename;
+                            
+                            const stats = document.createElement('div');
+                            stats.className = 'stats';
+                            
+                            const originalSize = document.createElement('div');
+                            originalSize.className = 'original-size';
+                            originalSize.textContent = formatFileSize(file.original_size);
+                            
+                            const compressedSize = document.createElement('div');
+                            compressedSize.className = 'compressed-size';
+                            compressedSize.textContent = formatFileSize(file.compressed_size);
+                            
+                            const compressionRatio = document.createElement('div');
+                            compressionRatio.className = 'compression-ratio';
+                            compressionRatio.textContent = `${file.compression_ratio}%`;
+                            
+                            stats.appendChild(originalSize);
+                            stats.appendChild(compressedSize);
+                            stats.appendChild(compressionRatio);
+                            
+                            compressionInfo.appendChild(filename);
+                            compressionInfo.appendChild(stats);
+                            
+                            compressedItem.appendChild(comparisonImages);
+                            compressedItem.appendChild(compressionInfo);
+                            compressedImages.appendChild(compressedItem);
+                        }
+                    });
+                    
+                    // Switch to compressed tab
+                    compressedTab.classList.add('active');
+                    selectedTab.classList.remove('active');
+                    compressedImages.classList.remove('hidden');
+                    selectedImages.classList.add('hidden');
+                    
+                    multiPreviewResult.innerHTML += '<p class="success">✓ All images compressed and displayed!</p>';
+                } else {
+                    multiPreviewResult.innerHTML += `<p class="error">✗ Compression failed: ${response.status}</p>`;
+                }
+            } catch (error) {
+                multiPreviewResult.innerHTML += `<p class="error">✗ Error: ${error.message}</p>`;
+            }
+        });
+        
+        // Tab switching
+        selectedTab.addEventListener('click', () => {
+            selectedTab.classList.add('active');
+            compressedTab.classList.remove('active');
+            selectedImages.classList.remove('hidden');
+            compressedImages.classList.add('hidden');
+        });
+        
+        compressedTab.addEventListener('click', () => {
+            compressedTab.classList.add('active');
+            selectedTab.classList.remove('active');
+            compressedImages.classList.remove('hidden');
+            selectedImages.classList.add('hidden');
+        });
+        
+        // Test 2: Folder selection
+        testFolderBtn.addEventListener('click', async () => {
+            try {
+                if (window.electronAPI && window.electronAPI.showOpenDialog) {
+                    const result = await window.electronAPI.showOpenDialog({
+                        properties: ['openDirectory'],
+                        title: 'Select Test Folder'
+                    });
+                    
+                    if (!result.canceled && result.filePaths && result.filePaths.length > 0) {
+                        folderInput.value = result.filePaths[0];
+                        folderResult.innerHTML = '<p class="success">✓ Folder selection working!</p>';
+                    } else {
+                        folderResult.innerHTML = '<p class="error">✗ No folder selected</p>';
+                    }
+                } else {
+                    folderResult.innerHTML = '<p class="error">✗ Electron API not available</p>';
+                }
+            } catch (error) {
+                folderResult.innerHTML = `<p class="error">✗ Error: ${error.message}</p>`;
+            }
+        });
+        
+        // Test 3: Aspect ratio cropping
+        testAspectBtn.addEventListener('click', async () => {
+            if (!aspectFileInput.files.length) {
+                aspectResult.innerHTML = '<p class="error">✗ No file selected</p>';
+                return;
+            }
+            
+            try {
+                const formData = new FormData();
+                formData.append("images", aspectFileInput.files[0]);
+                
+                const aspectRatio = aspectTest.value;
+                const maxSize = 5 * 1024 * 1024; // 5MB
+                
+                const response = await fetch(`${API_BASE_URL}/upload-images/medium/${maxSize}/${aspectRatio}/jpeg`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.processed_files && result.processed_files[0]) {
+                        const file = result.processed_files[0];
+                        aspectResult.innerHTML = `
+                            <p class="success">✓ Aspect ratio cropping working!</p>
+                            <p>Original: ${file.original_dimensions[0]}×${file.original_dimensions[1]}</p>
+                            <p>Final: ${file.final_dimensions[0]}×${file.final_dimensions[1]}</p>
+                            <p>Aspect Ratio: ${aspectRatio}</p>
+                        `;
+                    } else {
+                        aspectResult.innerHTML = '<p class="error">✗ No processed files returned</p>';
+                    }
+                } else {
+                    aspectResult.innerHTML = `<p class="error">✗ Request failed: ${response.status}</p>`;
+                }
+            } catch (error) {
+                aspectResult.innerHTML = `<p class="error">✗ Error: ${error.message}</p>`;
+            }
+        });
+        
+        // Test 4: Size slider
+        sizeSlider.addEventListener('input', (e) => {
+            const value = parseFloat(e.target.value);
+            sizeValue.textContent = `${value} MB`;
+        });
+        
+        testSizeBtn.addEventListener('click', () => {
+            const value = parseFloat(sizeSlider.value);
+            sizeResult.innerHTML = `<p class="success">✓ Size slider working! Current value: ${value} MB</p>`;
+        });
+        
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+            return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+        }
+        
+        console.log('New features test page loaded successfully');
+    </script>
+</body>
+</html>
